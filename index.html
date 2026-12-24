@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zamanda Yolculuk 3D: 1453 &amp; Baklavaki Operasyonu</title>
+  <link rel="stylesheet" href="style.css?v=34" />
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Sahneye göre dinamik yüksek çözünürlüklü arka plan katmanı (CORS'suz, tam ekran) -->
+    <div id="backdrop-layer"></div>
+
+    <!-- Gerçek 3D WebGL (Three.js) oyun alanı -->
+    <div id="three-root"></div>
+
+    <!-- Paper Cutout mat kağıt dokusu -->
+    <div id="paper-overlay"></div>
+
+    <!-- Hasar kırmızı nabız vinyeti & Parry ekran parlaması -->
+    <div id="damage-vignette"></div>
+    <div id="parry-flash"></div>
+
+    <!-- Anlık savaş pop-up alanı ("3x KOMBO!", "PARRY!" vb.) -->
+    <div id="combat-popup" class="hidden"></div>
+
+    <!-- Sinematik letterbox bantları -->
+    <div id="letterbox-top" class="letterbox hidden"></div>
+    <div id="letterbox-bottom" class="letterbox hidden"></div>
+
+    <!-- Üst HUD (oynanış bölümlerinde görünür) -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="stat-group">
+          <div class="stat-label">CAN <span id="hp-text">100/100</span></div>
+          <div class="bar-track hp-track"><div id="hp-bar" class="bar-fill hp-fill"></div></div>
+        </div>
+        <div class="stat-group">
+          <div class="stat-label">DAYANIKLILIK <span id="stamina-text">100%</span></div>
+          <div class="bar-track stamina-track"><div id="stamina-bar" class="bar-fill stamina-fill"></div></div>
+        </div>
+        <div id="stealth-badge" class="badge hidden">GİZLİ</div>
+        <div id="parry-badge" class="badge parry hidden">PARRY!</div>
+      </div>
+      <div class="hud-center">
+        <div id="objective-box">
+          <div class="obj-title" id="scene-title">BÖLÜM</div>
+          <div class="obj-text" id="objective-text">Görev yükleniyor...</div>
+        </div>
+      </div>
+      <div class="hud-right">
+        <div id="controls-pill" class="collapsed" title="Kontrolleri Aç/Kapat">
+          <button id="controls-toggle" type="button"><b>H</b>: Kontroller</button>
+          <div id="controls-list">
+            <span><b>WASD</b> Hareket</span>
+            <span><b>Sol Tık/J</b> 3'lü Kombo</span>
+            <span><b>F/L</b> Ağır</span>
+            <span><b>Q</b> Kasırga</span>
+            <span><b>Sağ Tık/K</b> Kalkan (+Tık=İtiş)</span>
+            <span><b>Shift</b> Atıl</span>
+            <span><b>E</b> Etkileşim</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sağ üst modern cam butonlar -->
+    <div id="top-tools">
+      <button id="btn-fullscreen" class="tool-btn" title="Tam Ekran">Tam Ekran</button>
+      <button id="btn-mute" class="tool-btn" title="Sesi Aç/Kapat">Ses: Açık</button>
+      <button id="btn-skip" class="tool-btn hidden" title="Sahneyi Geç">Sahneyi Geç</button>
+      <button id="btn-restart" class="tool-btn hidden" title="Yeniden Başla">Baştan</button>
+    </div>
+
+    <!-- Diyalog Kutusu (yarı saydam koyu lacivert + altın çerçeve + gerçek portre img!) -->
+    <div id="dialogue-box" class="hidden">
+      <div class="avatar-frame">
+        <img id="dialogue-avatar-img" src="assets/char_pasa.png" alt="Karakter" />
+      </div>
+      <div class="dialogue-content">
+        <div id="dialogue-speaker">OSMANLI PAŞASI</div>
+        <div id="dialogue-text">Evlat, bizimle gelmen gerek. İstanbul tehlikede...</div>
+        <div class="dialogue-footer">
+          <span id="dialogue-hint">Devam etmek için <b>Boşluk / Enter / Tıkla</b></span>
+          <span id="dialogue-progress"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tarif Kağıdı Overlay -->
+    <div id="scroll-overlay" class="hidden">
+      <div class="parchment">
+        <div class="parchment-seal">GİZLİ</div>
+        <h2 id="scroll-title">ÇOK GİZLİ DEVLET BELGESİ</h2>
+        <div id="scroll-body" class="scroll-lines"></div>
+        <p id="scroll-caption" class="scroll-caption"></p>
+        <button id="btn-close-scroll" class="primary-btn">Devam Et [Boşluk]</button>
+      </div>
+    </div>
+
+    <!-- Gizli Oda Bilmece Paneli -->
+    <div id="puzzle-overlay" class="hidden">
+      <div class="puzzle-card">
+        <div class="puzzle-kicker">BİZANS GİZLİ BÖLME KİLİDİ</div>
+        <h2>Üç Kadim Mühürü Doğru Sıraya Koy</h2>
+        <p class="puzzle-riddle">
+          "İlk önce kırk kat şerbetli altın gelir,<br />
+          ardından ateşte dönen dumanlı lezzet,<br />
+          en son ise yaprağa sarılan yeşil sır!"
+        </p>
+        <div id="puzzle-slots" class="puzzle-slots">
+          <div class="puzzle-slot" data-slot="0">1. ?</div>
+          <div class="puzzle-slot" data-slot="1">2. ?</div>
+          <div class="puzzle-slot" data-slot="2">3. ?</div>
+        </div>
+        <div id="puzzle-buttons" class="puzzle-buttons"></div>
+        <div id="puzzle-feedback" class="puzzle-feedback"></div>
+        <div class="puzzle-actions">
+          <button id="btn-puzzle-reset" class="secondary-btn">Sıfırla</button>
+          <button id="btn-puzzle-close" class="secondary-btn">Kapat [ESC]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dudu Hype Göstergesi -->
+    <div id="hype-meter" class="hidden">
+      <div class="hype-title">SARAY HYPE SEVİYESİ</div>
+      <div class="hype-track"><div id="hype-fill"></div></div>
+      <div id="hype-note">Boşluk / Tıkla ile ritme katıl!</div>
+    </div>
+
+    <!-- Sancaktepe → Şile GPS Mini-Harita & Hız HUD -->
+    <div id="drive-hud" class="hidden">
+      <div class="gps-header">
+        <span class="gps-route">SANCAKTEPE → ŞİLE (D020)</span>
+        <span id="gps-speed">0 km/h</span>
+      </div>
+      <canvas id="gps-canvas" width="256" height="160"></canvas>
+      <div id="gps-dist">Sancaktepe • Kalan: 42.0 km</div>
+    </div>
+
+    <!-- 2017 VW Passat Trendline Kokpit (İç Kamera [C]) -->
+    <div id="cockpit-overlay" class="hidden">
+      <div class="ck-pillar ck-pillar-l"></div>
+      <div class="ck-pillar ck-pillar-r"></div>
+      <div class="ck-mirror"></div>
+
+      <!-- Çok katmanlı mat yumuşak dokulu ön göğüs & krom havalandırma çıtaları -->
+      <div class="ck-dash">
+        <div class="ck-dash-hood"></div>
+        <div class="ck-vent-strip">
+          <div class="ck-vent-lines"></div>
+          <!-- İkonik ortadaki klasik analog Passat saati -->
+          <div class="ck-clock-bezel">
+            <div class="ck-clock" title="Passat Analog Saat">
+              <div class="ck-clock-tick t12"></div>
+              <div class="ck-clock-tick t3"></div>
+              <div class="ck-clock-tick t6"></div>
+              <div class="ck-clock-tick t9"></div>
+              <div class="ck-clock-hand ck-clock-h" id="ck-clock-h"></div>
+              <div class="ck-clock-hand ck-clock-m" id="ck-clock-m"></div>
+              <div class="ck-clock-dot"></div>
+            </div>
+          </div>
+          <div class="ck-vent-lines"></div>
+        </div>
+
+        <!-- Orta konsol: Gömülü çerçeveli Trendline radyo (CarPlay yok!) + ışıklı klima paneli -->
+        <div class="ck-center-stack">
+          <div class="ck-radio-bezel">
+            <div class="ck-radio">
+              <div class="ck-radio-btns">
+                <span>RADIO</span><span>MEDIA</span><span>PHONE</span>
+              </div>
+              <div class="ck-radio-screen">
+                <div class="ck-radio-freq">FM 98.4 &bull; STEREO</div>
+                <div id="ck-radio-title" class="ck-radio-title">RADYO KAPALI</div>
+                <div class="ck-radio-hint">[R] Şarkı Değiştir</div>
+              </div>
+              <div class="ck-radio-btns">
+                <span>VOICE</span><span>SETUP</span><span>MENU</span>
+              </div>
+              <div class="ck-knob ck-knob-l"><span>VOL</span></div>
+              <div class="ck-knob ck-knob-r"><span>TUNE</span></div>
+            </div>
+          </div>
+          <div class="ck-ac-panel">
+            <div class="ck-ac-item">
+              <div class="ck-ac-ring ck-ring-temp"><div class="ck-ac-dial"></div></div>
+              <span class="ck-ac-lbl">LO &bull; HI</span>
+            </div>
+            <div class="ck-ac-item">
+              <div class="ck-ac-ring ck-ring-fan"><div class="ck-ac-dial ck-ac-mid">✦</div></div>
+              <span class="ck-ac-lbl">FAN</span>
+            </div>
+            <div class="ck-ac-item">
+              <div class="ck-ac-ring ck-ring-temp"><div class="ck-ac-dial"></div></div>
+              <span class="ck-ac-lbl">A/C &bull; 22°</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Metalik çerçeveli Gösterge Paneli: 0-8 Devir + MFA + 0-260 Hız -->
+        <div class="ck-cluster">
+          <div class="ck-gauge">
+            <svg viewBox="0 0 140 140">
+              <defs>
+                <radialGradient id="gBgL" cx="50%" cy="42%" r="60%">
+                  <stop offset="0%" stop-color="#1b222e" />
+                  <stop offset="100%" stop-color="#070a0f" />
+                </radialGradient>
+                <linearGradient id="gRimL" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#d4dce6" />
+                  <stop offset="50%" stop-color="#535d6b" />
+                  <stop offset="100%" stop-color="#b8c2d0" />
+                </linearGradient>
+                <filter id="needleGlow"><feDropShadow dx="0" dy="0" stdDeviation="2.4" flood-color="#ff3b30" flood-opacity="0.95" /></filter>
+              </defs>
+              <circle cx="70" cy="70" r="66" fill="url(#gRimL)" />
+              <circle cx="70" cy="70" r="61" fill="url(#gBgL)" />
+              <path d="M24 108 A54 54 0 1 1 116 108" fill="none" stroke="#9aa3b2" stroke-width="2" stroke-dasharray="2.5 9" />
+              <path d="M107 32 A54 54 0 0 1 122 86" fill="none" stroke="#ef4444" stroke-width="5.5" />
+              <g id="ck-rpm-nums" fill="#e2e8f0" font-size="11" font-weight="800" text-anchor="middle" dominant-baseline="middle">
+                <text x="34" y="100">0</text><text x="26" y="79">1</text><text x="29" y="55">2</text>
+                <text x="44" y="34">3</text><text x="70" y="26">4</text><text x="95" y="34">5</text>
+                <text x="111" y="55" fill="#fca5a5">6</text><text x="114" y="79" fill="#f87171">7</text><text x="105" y="100" fill="#ef4444">8</text>
+              </g>
+              <text x="70" y="113" fill="#94a3b8" font-size="9.5" font-weight="700" text-anchor="middle">x1000 r/min</text>
+              <g id="ck-rpm-needle" transform="rotate(-125 70 70)" filter="url(#needleGlow)">
+                <line x1="70" y1="76" x2="70" y2="20" stroke="#ff3b30" stroke-width="3.6" stroke-linecap="round" />
+                <circle cx="70" cy="70" r="7.5" fill="#18202c" stroke="#cbd5e1" stroke-width="2" />
+              </g>
+            </svg>
+          </div>
+          <div class="ck-mfa">
+            <div class="ck-mfa-top"><span id="ck-mfa-gear" class="ck-mfa-gear">D1</span><span id="ck-mfa-turbo" class="ck-mfa-turbo hidden">TURBO</span></div>
+            <div id="ck-mfa-speed" class="ck-mfa-speed">0</div>
+            <div class="ck-mfa-unit">km/h</div>
+            <div id="ck-mfa-km" class="ck-mfa-km">42.0 km</div>
+          </div>
+          <div class="ck-gauge">
+            <svg viewBox="0 0 140 140">
+              <defs>
+                <radialGradient id="gBgR" cx="50%" cy="42%" r="60%">
+                  <stop offset="0%" stop-color="#1b222e" />
+                  <stop offset="100%" stop-color="#070a0f" />
+                </radialGradient>
+                <linearGradient id="gRimR" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#d4dce6" />
+                  <stop offset="50%" stop-color="#535d6b" />
+                  <stop offset="100%" stop-color="#b8c2d0" />
+                </linearGradient>
+              </defs>
+              <circle cx="70" cy="70" r="66" fill="url(#gRimR)" />
+              <circle cx="70" cy="70" r="61" fill="url(#gBgR)" />
+              <path d="M24 108 A54 54 0 1 1 116 108" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="2.5 8" />
+              <g id="ck-spd-nums" fill="#e2e8f0" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="middle">
+                <text x="35" y="100">0</text><text x="27" y="79">40</text><text x="30" y="55">80</text>
+                <text x="45" y="35">120</text><text x="70" y="26">160</text><text x="95" y="35">200</text>
+                <text x="110" y="55">220</text><text x="113" y="79">240</text><text x="104" y="100">260</text>
+              </g>
+              <text x="70" y="113" fill="#94a3b8" font-size="9.5" font-weight="700" text-anchor="middle">km/h</text>
+              <g id="ck-spd-needle" transform="rotate(-125 70 70)" filter="url(#needleGlow)">
+                <line x1="70" y1="76" x2="70" y2="20" stroke="#ff3b30" stroke-width="3.6" stroke-linecap="round" />
+                <circle cx="70" cy="70" r="7.5" fill="#18202c" stroke="#cbd5e1" stroke-width="2" />
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Büyük, yukarı alınmış, dikiş detaylı & piyano siyahı tuşlu 3 Kollu VW Direksiyon Simidi -->
+        <div id="ck-wheel-wrap">
+          <div id="ck-wheel">
+            <div class="ck-rim"></div>
+            <div class="ck-stitch"></div>
+            <div class="ck-spoke ck-spoke-l">
+              <div class="ck-sw-btns"><span>&minus;</span><span>RES</span><span>+</span></div>
+            </div>
+            <div class="ck-spoke ck-spoke-r">
+              <div class="ck-sw-btns"><span>&lt;</span><span>OK</span><span>&gt;</span></div>
+            </div>
+            <div class="ck-spoke ck-spoke-b"></div>
+            <div class="ck-hub">
+              <svg class="ck-vw-svg" viewBox="0 0 64 64">
+                <circle cx="32" cy="32" r="29" fill="#0d1117" stroke="#d8e0ea" stroke-width="4.5" />
+                <path d="M19 13 L32 35 L45 13" fill="none" stroke="#f1f5f9" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M13 24 L24 52 L32 36 L40 52 L51 24" fill="none" stroke="#f1f5f9" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Etkileşim Uyarısı -->
+    <div id="interact-prompt" class="hidden">
+      <span id="interact-key">E</span>
+      <span id="interact-label">Etkileşim</span>
+    </div>
+
+    <!-- Geçiş Katmanı -->
+    <div id="transition-layer"></div>
+
+    <!-- Tam Ekran Sinematik AAA Oyun Kapağı (1453 Konstantin Surları + canlı atmosfer) -->
+    <div id="title-screen">
+      <canvas id="title-canvas" width="1280" height="720"></canvas>
+      <div class="cover-scrim"></div>
+      <div class="cover-content">
+        <div class="cover-kicker"><span class="cover-dot"></span>1453 &nbsp;&bull;&nbsp; İSTANBUL</div>
+        <h1 class="cover-title">ZAMANDA<br /><span>YOLCULUK</span></h1>
+        <div class="cover-rule"></div>
+        <p class="cover-sub">Baklavaki Operasyonu</p>
+        <button id="btn-start" class="cover-play-btn">
+          <span>OYNA</span>
+          <span class="cover-arrow">&rarr;</span>
+        </button>
+      </div>
+      <div class="cover-credit">BİR BURAK ERŞARU YAPIMI</div>
+    </div>
+
+    <!-- Oyun Bitti / Bayılma Final Ekranı -->
+    <div id="gameover-overlay" class="hidden">
+      <div class="gameover-card">
+        <h2 id="gameover-title">BURAK BAYILDI!</h2>
+        <p id="gameover-text"></p>
+        <div class="gameover-actions">
+          <button id="btn-retry-scene" class="primary-btn">Bölümü Tekrarla</button>
+          <button id="btn-back-title" class="secondary-btn">Ana Menü</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Market Reyonu Seçim Paneli -->
+    <div id="shop-overlay" class="hidden">
+      <div class="shop-card">
+        <div class="npc-chat-head">
+          <div>
+            <div id="shop-title">Market Reyonu</div>
+            <div id="shop-cart-summary" class="shop-sub">Sepet: 0 ürün • 0 TL</div>
+          </div>
+          <button id="btn-shop-close" class="npc-chat-close" type="button">Kapat [ESC]</button>
+        </div>
+        <div id="shop-items" class="shop-items"></div>
+      </div>
+    </div>
+
+    <!-- Temassız Kartla Ödeme (POS) Paneli -->
+    <div id="card-pay-overlay" class="hidden">
+      <div class="pay-card">
+        <div class="npc-chat-head">
+          <div>
+            <div class="pay-title">TOTAL MARKET KASASI</div>
+            <div id="pay-balance" class="shop-sub">Bakiye: 1500 TL</div>
+          </div>
+          <button id="btn-pay-close" class="npc-chat-close" type="button">Kapat [ESC]</button>
+        </div>
+        <div id="pay-receipt-lines" class="pay-receipt"></div>
+        <div class="pay-total-row"><span>TOPLAM</span><strong id="pay-total">0 TL</strong></div>
+        <div class="pay-stage">
+          <div id="pay-bank-card" class="bank-card">
+            <div class="bc-chip"></div>
+            <div class="bc-name">BURAK ERŞARU</div>
+            <div class="bc-num">•••• •••• •••• 0520</div>
+          </div>
+          <div class="pos-term">
+            <div class="pos-nfc">((( )))</div>
+            <div class="pos-lbl">POS</div>
+          </div>
+        </div>
+        <div id="pay-status" class="pay-status">Temassız ödeme için kartı POS cihazına okutun</div>
+        <div class="pay-actions">
+          <button id="btn-pay-tap" class="primary-btn" type="button">💳 Kartı POS'a Okut</button>
+          <button id="btn-pay-chat" class="secondary-btn" type="button">Kasiyerle Sohbet</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- NPC Serbest Klavye Sohbet Paneli (Benzinlik!) -->
+    <div id="npc-chat-overlay" class="hidden">
+      <div class="npc-chat-card">
+        <div class="npc-chat-head">
+          <div>
+            <div id="npc-chat-name">Pompacı Abi</div>
+            <div id="npc-chat-role">Akaryakıt Görevlisi</div>
+          </div>
+          <button id="btn-npc-close" class="npc-chat-close" type="button">Kapat [ESC]</button>
+        </div>
+        <div id="npc-chat-log" class="npc-chat-log"></div>
+        <div class="npc-chat-input-row">
+          <input id="npc-chat-input" type="text" placeholder="Mesajını yaz ve Enter'a bas..." maxlength="180" autocomplete="off" />
+          <button id="btn-npc-send" class="primary-btn npc-send-btn" type="button">Gönder</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ESC ile açılan Duraklatma (Pause) Menüsü -->
+    <div id="pause-overlay" class="hidden">
+      <div class="pause-card">
+        <div class="pause-kicker">DURAKLATILDI</div>
+        <h2>ZAMANDA YOLCULUK</h2>
+        <div class="pause-audio">
+          <div class="pause-audio-row">
+            <span>Ses Ayarları</span>
+            <button id="btn-pause-mute" class="secondary-btn small-btn">Ses: Açık</button>
+          </div>
+          <input id="pause-volume" type="range" min="0" max="100" value="90" />
+        </div>
+        <div class="pause-actions">
+          <button id="btn-pause-resume" class="primary-btn">Devam Et</button>
+          <button id="btn-pause-menu" class="secondary-btn">Ana Menü</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lokal Three.js (r147, %100 offline ve file:// uyumlu) -->
+  <script src="js/lib/three.min.js"></script>
+  <script src="js/config.js?v=24"></script>
+  <script src="js/assets.js?v=19"></script>
+  <script src="js/audio.js?v=32"></script>
+  <script src="js/textures.js?v=18"></script>
+  <script src="js/dialogue.js?v=32"></script>
+  <script src="js/title.js?v=18"></script>
+  <script src="js/characters3d.js?v=18"></script>
+  <script src="js/world3d.js?v=22"></script>
+  <script src="js/scenes3d.js?v=18"></script>
+  <script src="js/scenes3d_gas.js?v=37"></script>
+  <script src="js/scenes3d_ext.js?v=39"></script>
+  <script src="js/scenes3d_campus.js?v=37"></script>
+  <script src="js/engine3d.js?v=24"></script>
+  <script src="js/main.js?v=24"></script>
+</body>
+</html>
