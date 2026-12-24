@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#1e3a5f"/>
+      <stop offset="100%" stop-color="#0b1424"/>
+    </radialGradient>
+  </defs>
+  <rect width="120" height="120" fill="url(#bg)"/>
+  <!-- Omuz & güvenlik üniforması -->
+  <path d="M12 120 C16 86, 38 78, 60 78 C82 78, 104 86, 108 120 Z" fill="#132642"/>
+  <!-- Sarı reflektör şerit -->
+  <rect x="20" y="99" width="80" height="6" rx="2" fill="#facc15" opacity="0.9"/>
+  <!-- Yaka & kravat -->
+  <path d="M50 79 L60 105 L70 79 Z" fill="#dbeafe"/>
+  <path d="M57 80 L63 80 L61.5 104 L58.5 104 Z" fill="#0f172a"/>
+  <!-- Altın güvenlik rozeti -->
+  <circle cx="42" cy="91" r="5" fill="#f4c152" stroke="#7c5a10" stroke-width="1.5"/>
+  <!-- Boyun & yüz -->
+  <rect x="52" y="66" width="16" height="18" rx="6" fill="#d9a882"/>
+  <ellipse cx="60" cy="49" rx="19" ry="22" fill="#ecc09a"/>
+  <!-- Güvenlik kasketi -->
+  <path d="M36 39 C37 22, 83 22, 84 39 Z" fill="#132642"/>
+  <rect x="36" y="36" width="48" height="7" rx="2" fill="#0f172a"/>
+  <ellipse cx="60" cy="41" rx="24" ry="4" fill="#090e1a"/>
+  <circle cx="60" cy="30" r="3.5" fill="#f4c152"/>
+  <!-- Gözler & kaşlar -->
+  <line x1="45" y1="45" x2="55" y2="44" stroke="#2c221d" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="65" y1="44" x2="75" y2="45" stroke="#2c221d" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="50.5" cy="49" r="2.2" fill="#1a1a1a"/>
+  <circle cx="69.5" cy="49" r="2.2" fill="#1a1a1a"/>
+  <!-- Hafif bıyık & ağız -->
+  <path d="M51 58 Q60 55 69 58" fill="none" stroke="#2c221d" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M53 63 Q60 66 67 63" fill="none" stroke="#6b3e26" stroke-width="2" stroke-linecap="round"/>
+</svg>
