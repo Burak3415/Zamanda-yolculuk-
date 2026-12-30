@@ -12,10 +12,7 @@ Game.Config = {
   ],
   RADIO_TRACKS: [
     { title: "Tarkan - Dudu", path: "araba radyosu şarkılar/dudu dudu  kopyası.mp3", startSec: 58.0 },
-    { title: "Modern Talking - Cheri Cheri Lady", path: "araba radyosu şarkılar/cheri cheri lady kopyası.mp3", startSec: 49.5 },
-    { title: "Christina Aguilera - Genie in a Bottle", path: "araba radyosu şarkılar/genie in a botle kopyası.mp3", startSec: 47.0 },
-    { title: "Justin Bieber - Confident", path: "araba radyosu şarkılar/Justin%20Bieber%20-%20Confident%20ft.%20Chance%20The%20Rapper(mp3j.cc) kopyası.mp3", startSec: 11.0 },
-    { title: "Sıla - Muhbir", path: "araba radyosu şarkılar/Muhbir(mp3j.cc) kopyası.mp3", startSec: 100.8 }
+  
   ],
   // Tarkan - Dudu en hype nakarat başlangıcı (saniye cinsinden)
   DUDU_HYPE_START_SEC: 58.0,
